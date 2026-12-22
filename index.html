@@ -35,6 +35,7 @@
   .who{font-size:1.15rem;font-weight:700}
 
   .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#ece7dc;padding:4px;border-radius:12px;margin-top:16px}
+  .tabs.three{grid-template-columns:1fr 1fr 1fr}
   .tabs button{padding:9px;background:transparent;color:var(--muted);font-weight:700}
   .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 
@@ -70,6 +71,10 @@
   .chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .hint{font-size:.78rem;color:var(--muted);margin-top:6px}
   .empty{color:var(--muted);text-align:center;padding:16px 0}
+  .goal{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;margin-bottom:8px}
+  .goal div{background:#f7f4ee;border-radius:10px;padding:10px 6px}
+  .goal b{display:block;font-size:1.4rem;line-height:1.2}
+  .goal span{font-size:.78rem;color:var(--muted)}
   .hidden{display:none !important}
   footer{text-align:center;color:var(--muted);font-size:.75rem;margin-top:24px}
 </style>
@@ -118,6 +123,7 @@
       <div class="tabs">
         <button type="button" id="tabSingle" class="on">單次成績</button>
         <button type="button" id="tabHistory">歷年總表</button>
+        <button type="button" id="tabMock" class="hidden">模擬考</button>
       </div>
     </div>
 
@@ -180,6 +186,35 @@
         <p class="hint">點任一列可以看那次考試的詳細成績</p>
       </div>
     </div>
+
+    <!-- 模擬考 -->
+    <div id="mockView" class="hidden">
+      <div class="card">
+        <div class="goal" id="mGoal"></div>
+        <svg id="mBar" viewBox="0 0 400 120" role="img" aria-label="離目標的距離"></svg>
+        <p class="hint" style="margin:0">藍綠色＝目前總積分；斜線＝離目標還差的分數；橘線＝目標；虛線＝班平均。</p>
+        <div class="analysis" id="mAdvice" style="margin-top:6px"></div>
+        <p class="hint hidden" id="mTrendNote">第二次模擬考成績出來後，這裡下方會出現總積分趨勢圖。</p>
+      </div>
+      <div class="card">
+        <h2>我的分數在哪裡？</h2>
+        <p class="hint" style="margin:0 0 8px">直線是你的總積分；綠色＝已達到的學校，灰色＝還差一點，橘色＝你的目標。</p>
+        <svg id="mLadder" viewBox="0 0 400 300" role="img" aria-label="學校積分對照"></svg>
+      </div>
+      <div class="card" id="mTrendCard">
+        <h2>總積分趨勢</h2>
+        <div class="legend"><span><i style="border-color:var(--me)"></i>我的總積分</span><span><i class="dot" style="border-color:var(--high)"></i>目標</span><span><i class="dash" style="border-color:var(--avg)"></i>班平均</span></div>
+        <svg id="mTrend" viewBox="0 0 400 250" role="img" aria-label="總積分趨勢"></svg>
+      </div>
+      <div class="card">
+        <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">各科等級</h2><select id="mExam" style="width:auto"></select></div>
+        <table style="margin-top:8px">
+          <thead><tr><th>科目</th><th>等級</th><th>積分</th><th>班平均</th></tr></thead>
+          <tbody id="mBody"></tbody>
+        </table>
+        <p class="hint">A++＝7、A+＝6、A＝5、B++＝4、B+＝3、B＝2、C＝1；作文 1～6 級分＝0.1～0.6。</p>
+      </div>
+    </div>
   </section>
 
   <footer>© Shu-Ping Chuang</footer>
@@ -205,6 +240,11 @@ const MOCK = (() => {
     lookup: (cls, seat, id4) => id4 !== '1234'
       ? { ok:false, msg:'這是示範模式，沒有連到試算表。請用 Apps Script 部署後的網址開啟。（示範模式可輸入任意座號＋1234 試看畫面）' }
       : { ok:true, cls:'', seat:Number(seat), name:'王小明', max:100, schoolRankLabel:'年排',
+          mock: { school:'二中', target:22.6, max:35.6,
+            schools:[{name:'一中',score:28.6},{name:'女中',score:26.6},{name:'家齊女',score:24.8},{name:'新營',score:23.6},{name:'二中',score:22.6},{name:'大灣',score:21.8},{name:'南附(普科)',score:21.6},{name:'家齊 (餐飲)',score:20.4},{name:'南附(綜合)',score:18.6},{name:'南商(廣告)',score:18.4},{name:'永仁',score:16.8},{name:'新化',score:15.4}],
+            exams:[{ exam:'第一次', total:18.4, classAvg:16.2, classSize:20, essay:0.4,
+              subjects:[{name:'國文',pts:4,grade:'B++',avg:3.3},{name:'數學',pts:3,grade:'B+',avg:3},{name:'英文',pts:3,grade:'B+',avg:3.8},{name:'自然',pts:4,grade:'B++',avg:2.9},{name:'社會',pts:4,grade:'B++',avg:3.1}] }] },
+          
           exams: exams.map((e, k) => ({
             exam:e.exam, cls:'', classSize:20, classRank:e.rank, schoolRank:e.school, total:'', average:'', progress:e.prog, avgStats:null,
             comment: k === 2 ? '數學進步很多，理化再多練計算題！' : '',
@@ -272,7 +312,9 @@ function logout(){
   clearTimeout(idleTimer);
   data = null;
   ['who','tbody','analysis','comment','ranks','examSel','hAnalysis','hBody','chips'].forEach(id => $(id).innerHTML = '');
-  ['radar','avgChart','rankChart','subjChart'].forEach(id => $(id).innerHTML = '');
+  ['radar','avgChart','rankChart','subjChart','mBar','mLadder','mTrend'].forEach(id => $(id).innerHTML = '');
+  ['mGoal','mAdvice','mBody','mExam'].forEach(id => $(id).innerHTML = '');
+  $('tabMock').classList.add('hidden');
   $('seat').value = ''; $('id4').value = '';
   $('resultView').classList.add('hidden');
   $('loginView').classList.remove('hidden');
@@ -287,11 +329,14 @@ function resetIdle(){
 /* ---------- 切換頁籤 ---------- */
 $('tabSingle').onclick = () => setTab('single');
 $('tabHistory').onclick = () => setTab('history');
+$('tabMock').onclick = () => setTab('mock');
 function setTab(t){
   $('tabSingle').classList.toggle('on', t === 'single');
   $('tabHistory').classList.toggle('on', t === 'history');
+  $('tabMock').classList.toggle('on', t === 'mock');
   $('singleView').classList.toggle('hidden', t !== 'single');
   $('historyView').classList.toggle('hidden', t !== 'history');
+  $('mockView').classList.toggle('hidden', t !== 'mock');
 }
 
 function showResult(){
@@ -303,6 +348,10 @@ function showResult(){
   $('examSel').onchange = () => renderExam(Number($('examSel').value));
   renderExam(d.exams.length - 1);
   renderHistory();
+  const hasMock = !!(d.mock && d.mock.exams && d.mock.exams.length);
+  $('tabMock').classList.toggle('hidden', !hasMock);
+  document.querySelector('.tabs').classList.toggle('three', hasMock);
+  if (hasMock) renderMock();
   setTab('single');
   $('loginView').classList.add('hidden');
   $('resultView').classList.remove('hidden');
@@ -453,6 +502,114 @@ function renderHistory(){
     const i = Number(tr.dataset.i);
     $('examSel').value = i; renderExam(i); setTab('single'); window.scrollTo(0, 0);
   });
+}
+
+
+/* ---------- 模擬考 ---------- */
+const GRADE_ORDER = ['C','B','B+','B++','A','A+','A++'];
+function renderMock(){
+  const M = data.mock, ex = M.exams, last = ex[ex.length - 1];
+  const tgt = M.target, my = last.total, gap = tgt == null ? null : Math.round((tgt - my) * 10) / 10;
+  $('mGoal').innerHTML = `
+    <div><b>${esc(M.school || '—')}</b><span>目標學校</span></div>
+    <div><b>${tgt == null ? '—' : fmt(tgt)}</b><span>目標積分</span></div>
+    <div><b class="${gap == null ? '' : gap <= 0 ? 'up' : 'down'}">${gap == null ? '—' : gap <= 0 ? '已達標' : '差 ' + fmt(gap)}</b><span>${esc(last.exam)} 總積分 ${fmt(my)}</span></div>`;
+  drawGoalBar(my, tgt, M.max, last.classAvg);
+
+  // 建議
+  const lines = [];
+  if (gap != null && gap > 0) {
+    const need = Math.ceil(gap - 1e-9);
+    const room = last.subjects.filter(s => s.pts != null && s.pts < 7).sort((a, b) => a.pts - b.pts);
+    lines.push(`<span class="tag b">還差</span>${fmt(gap)} 分，大約要再進步 <b>${need}</b> 個等級（任一科進步一級＝＋1 分）。`);
+    if (room.length) lines.push(`<span class="tag n">建議</span>等級最低的是 ${room.slice(0, 2).map(s => `${esc(s.name)}（${s.grade}）`).join('、')}，從這裡往上拉最快。`);
+  } else if (gap != null) {
+    const next = M.schools.filter(x => x.score > my).sort((a, b) => a.score - b.score)[0];
+    lines.push(`<span class="tag g">達標</span>比目標多 ${fmt(-gap)} 分，太棒了！`);
+    if (next) lines.push(`<span class="tag n">再挑戰</span>${esc(next.name)} 需要 ${fmt(next.score)} 分，再 ${fmt(next.score - my)} 分就到了。`);
+  } else {
+    lines.push('還沒有設定目標學校，可以跟老師討論一下喔。');
+  }
+  if (ex.length > 1) {
+    const d = Math.round((last.total - ex[ex.length - 2].total) * 10) / 10;
+    lines.push(`<span class="tag ${d >= 0 ? 'g' : 'b'}">比上次</span>${d >= 0 ? '進步' : '退步'} ${fmt(Math.abs(d))} 分`);
+  }
+  $('mAdvice').innerHTML = lines.map(l => `<p>${l}</p>`).join('');
+
+  drawLadder(my, M);
+
+  // 趨勢（兩次以上才畫）
+  $('mTrendCard').classList.toggle('hidden', ex.length < 2);
+  $('mTrendNote').classList.toggle('hidden', ex.length >= 2);
+  lineChart($('mTrend'), ex.map(e => e.exam), [
+    ...(tgt == null ? [] : [{ name:'目標', color:'var(--high)', dash:'2 4', w:2, values: ex.map(() => tgt) }]),
+    { name:'班平均', color:'var(--avg)', dash:'6 4', w:2, values: ex.map(e => e.classAvg) },
+    { name:'我的總積分', color:'var(--me)', w:2.5, values: ex.map(e => e.total), label:true },
+  ], { fit:true, max: Math.ceil(M.max) });
+
+  // 各科
+  $('mExam').innerHTML = ex.map((e, i) => `<option value="${i}">${esc(e.exam)}</option>`).join('');
+  $('mExam').value = ex.length - 1;
+  $('mExam').onchange = () => mockTable(+$('mExam').value);
+  mockTable(ex.length - 1);
+}
+
+function mockTable(i){
+  const e = data.mock.exams[i];
+  const gcls = g => GRADE_ORDER.indexOf(g) >= 4 ? 'up' : GRADE_ORDER.indexOf(g) <= 1 ? 'down' : '';
+  $('mBody').innerHTML = e.subjects.map(s => `<tr><td>${esc(s.name)}</td><td class="${gcls(s.grade)}"><b>${s.grade || '—'}</b></td><td>${fmt(s.pts)}</td><td>${fmt(s.avg)}</td></tr>`).join('') +
+    `<tr><td>作文</td><td>${e.essay == null ? '—' : Math.round(e.essay * 10) + ' 級分'}</td><td>${fmt(e.essay)}</td><td></td></tr>` +
+    `<tr><td><b>總積分</b></td><td></td><td><b>${fmt(e.total)}</b></td><td>${fmt(e.classAvg)}</td></tr>`;
+}
+
+// 離目標的距離：一條 0～滿分的尺
+function drawGoalBar(my, tgt, max, avg){
+  const W = 400, L = 14, R = 14, y0 = 46, h = 22, X = v => L + Math.max(0, Math.min(v, max)) / max * (W - L - R);
+  let g = `<rect x="${L}" y="${y0}" width="${W - L - R}" height="${h}" rx="11" fill="#ece7dc"/>`;
+  g += `<rect x="${L}" y="${y0}" width="${Math.max(0, X(my) - L)}" height="${h}" rx="11" fill="var(--me)"/>`;
+  if (tgt != null && tgt > my) {
+    g += `<rect x="${X(my)}" y="${y0}" width="${X(tgt) - X(my)}" height="${h}" fill="url(#hatch)" />`;
+    g += `<text x="${(X(my) + X(tgt)) / 2}" y="${y0 + h + 16}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--down)">差 ${fmt(tgt - my)} 分</text>`;
+  }
+  if (avg != null) g += `<line x1="${X(avg)}" x2="${X(avg)}" y1="${y0 - 4}" y2="${y0 + h + 4}" stroke="var(--avg)" stroke-width="2" stroke-dasharray="3 2"/><text x="${X(avg)}" y="${y0 + h + 16}" text-anchor="middle" font-size="10" fill="var(--avg)">${tgt != null && Math.abs(X(avg) - (X(my) + X(tgt)) / 2) < 50 ? '' : '班平均'}</text>`;
+  g += `<circle cx="${X(my)}" cy="${y0 + h / 2}" r="7" fill="#fff" stroke="var(--me)" stroke-width="3"/>`;
+  g += `<text x="${X(my)}" y="${y0 - 10}" text-anchor="${X(my) > W - 60 ? 'end' : X(my) < 60 ? 'start' : 'middle'}" font-size="13" font-weight="700" fill="var(--ink)">我 ${fmt(my)}</text>`;
+  if (tgt != null) {
+    g += `<line x1="${X(tgt)}" x2="${X(tgt)}" y1="${y0 - 6}" y2="${y0 + h + 6}" stroke="#c2410c" stroke-width="3"/>`;
+    g += `<text x="${X(tgt)}" y="${y0 - 10 - (Math.abs(X(tgt) - X(my)) < 70 ? 16 : 0)}" text-anchor="${X(tgt) > W - 60 ? 'end' : 'middle'}" font-size="12" font-weight="700" fill="#c2410c">🎯 目標 ${fmt(tgt)}</text>`;
+  }
+  [0, 10, 20, 30].forEach(v => g += `<text x="${X(v)}" y="${y0 + h + 32}" text-anchor="middle" font-size="10" fill="#a39d92">${v}</text>`);
+  $('mBar').innerHTML = `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fde5d8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#f4a582" stroke-width="3"/></pattern></defs>` + g;
+}
+
+// 學校積分對照：目前分數附近的學校
+function drawLadder(my, M){
+  let list = M.schools.slice();
+  const tgt = M.target, lo = Math.min(my, tgt ?? my) - 4, hi = Math.max(my, tgt ?? my) + 3;
+  let near = list.filter(x => x.score >= lo && x.score <= hi);
+  if (near.length < 5) near = list.slice().sort((a, b) => Math.abs(a.score - my) - Math.abs(b.score - my)).slice(0, 6).sort((a, b) => b.score - a.score);
+  near = near.slice(0, 10);
+  const isTarget = x => M.school && (x.name === M.school.replace(/\s/g, '') || (tgt != null && x.score === tgt && M.school.replace(/\s/g, '').indexOf(x.name.slice(0, 2)) === 0));
+  if (tgt != null && !near.some(isTarget)) near.push({ name: M.school || '目標', score: tgt, t: true });
+  near.sort((a, b) => b.score - a.score);
+  const W = 400, L = 92, R = 44, T = 10, bh = 20, gap = 8, max = Math.ceil(M.max);
+  const H = T + near.length * (bh + gap) + 18;
+  $('mLadder').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const X = v => L + v / max * (W - L - R);
+  let g = '';
+  near.forEach((x, i) => {
+    const y = T + i * (bh + gap), ok = x.score <= my, tg = x.t || isTarget(x);
+    const col = tg ? '#c2410c' : ok ? 'var(--good)' : '#b8b3a8';
+    g += `<text x="${L - 8}" y="${y + 14}" text-anchor="end" font-size="12" font-weight="${tg ? 700 : 400}" fill="#1f2a2e">${esc(x.name)}</text>`;
+    g += `<rect x="${L}" y="${y}" width="${X(x.score) - L}" height="${bh}" rx="4" fill="${col}" opacity="${tg ? 1 : .85}"/>`;
+  });
+  g += `<line x1="${X(my)}" x2="${X(my)}" y1="${T - 6}" y2="${H - 14}" stroke="var(--me)" stroke-width="2.5"/>`;
+  near.forEach((x, i) => {
+    const y = T + i * (bh + gap), ok = x.score <= my;
+    g += `<text x="${X(x.score) + 4}" y="${y + 14}" font-size="11" fill="#1f2a2e" stroke="#fffdf8" stroke-width="4" paint-order="stroke">${fmt(x.score)}${ok ? ' ✓' : ''}</text>`;
+  });
+  g += `<text x="${X(my)}" y="${H - 2}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--me)">我 ${fmt(my)}</text>`;
+  $('mLadder').innerHTML = g;
 }
 
 /* ---------- 折線圖（純 SVG） ---------- */
