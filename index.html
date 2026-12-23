@@ -75,6 +75,16 @@
   .goal div{background:#f7f4ee;border-radius:10px;padding:10px 6px}
   .goal b{display:block;font-size:1.4rem;line-height:1.2}
   .goal span{font-size:.78rem;color:var(--muted)}
+  .cut{font-size:.95rem}
+  .cut th,.cut td{padding:9px 2px;text-align:center}
+  .cut th small{font-weight:500;color:var(--muted);font-size:.72rem}
+  .cut td{font-weight:700}
+  .cut tr.ga td,.cut tr.ga th{background:#e6f4f1}
+  .cut tr.gb td,.cut tr.gb th{background:#fff4e0}
+  .cut tr.gc td,.cut tr.gc th{background:#f0f0f0}
+  .cut tbody th{font-weight:800}
+  .dl{display:block;margin-top:12px;padding:12px;border-radius:10px;background:var(--ink);color:#fff;text-align:center;font-weight:700;text-decoration:none}
+  .cut td.me{outline:3px solid var(--ink);outline-offset:-3px;border-radius:6px;background:#fff !important}
   .hidden{display:none !important}
   footer{text-align:center;color:var(--muted);font-size:.75rem;margin-top:24px}
 </style>
@@ -214,6 +224,16 @@
         </table>
         <p class="hint">A++＝7、A+＝6、A＝5、B++＝4、B+＝3、B＝2、C＝1；作文 1～6 級分＝0.1～0.6。</p>
       </div>
+      <div class="card">
+        <h2>會考各科錯幾題？</h2>
+        <p class="hint" style="margin:0 0 8px">取 111–115 年最嚴格的標準：錯題數在範圍內，近五年都拿得到這個等級。<b>框起來的是你這次模擬考的等級。</b></p>
+        <table class="cut">
+          <thead><tr><th>等級</th><th>國文<br><small>42 題</small></th><th>英語<br><small>閱讀 43</small></th><th>數學<br><small>選擇 25</small></th><th>社會<br><small>54 題</small></th><th>自然<br><small>50 題</small></th></tr></thead>
+          <tbody id="cutBody"></tbody>
+        </table>
+        <p class="hint">表內數字＝錯幾題。英語＝聽力全對時閱讀錯幾題；數學＝非選滿分（6 級分）時選擇題錯幾題。資料：心測中心 111–115 年會考對照表。</p>
+        <a class="dl" href="cutoff-A4.pdf" target="_blank" rel="noopener" download>⬇ 下載 A4 列印版（PDF）</a>
+      </div>
     </div>
   </section>
 
@@ -313,7 +333,7 @@ function logout(){
   data = null;
   ['who','tbody','analysis','comment','ranks','examSel','hAnalysis','hBody','chips'].forEach(id => $(id).innerHTML = '');
   ['radar','avgChart','rankChart','subjChart','mBar','mLadder','mTrend'].forEach(id => $(id).innerHTML = '');
-  ['mGoal','mAdvice','mBody','mExam'].forEach(id => $(id).innerHTML = '');
+  ['mGoal','mAdvice','mBody','mExam','cutBody'].forEach(id => $(id).innerHTML = '');
   $('tabMock').classList.add('hidden');
   $('seat').value = ''; $('id4').value = '';
   $('resultView').classList.add('hidden');
@@ -556,6 +576,7 @@ function renderMock(){
 
 function mockTable(i){
   const e = data.mock.exams[i];
+  renderCutoff(e);
   const gcls = g => GRADE_ORDER.indexOf(g) >= 4 ? 'up' : GRADE_ORDER.indexOf(g) <= 1 ? 'down' : '';
   $('mBody').innerHTML = e.subjects.map(s => `<tr><td>${esc(s.name)}</td><td class="${gcls(s.grade)}"><b>${s.grade || '—'}</b></td><td>${fmt(s.pts)}</td><td>${fmt(s.avg)}</td></tr>`).join('') +
     `<tr><td>作文</td><td>${e.essay == null ? '—' : Math.round(e.essay * 10) + ' 級分'}</td><td>${fmt(e.essay)}</td><td></td></tr>` +
@@ -610,6 +631,29 @@ function drawLadder(my, M){
   });
   g += `<text x="${X(my)}" y="${H - 2}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--me)">我 ${fmt(my)}</text>`;
   $('mLadder').innerHTML = g;
+}
+
+
+/* ---------- 會考錯幾題對照（111–115 最嚴格） ---------- */
+const CUTOFF = {
+  levels: ['A++','A+','A','B++','B+','B','C'],
+  cols: ['國文','英文','數學','社會','自然'],
+  data: {
+    '國文': ['0–2','3','4–5','6–9','10–12','13–24','25↑'],
+    '英文': ['0–1','2','3–5','6–9','10–15','16–33','34↑'],
+    '數學': ['0–1','2–3','4–5','6–8','9–11','12–17','18↑'],
+    '社會': ['0–2','3','4–6','7–12','13–18','19–32','33↑'],
+    '自然': ['0–2','3','4–6','7–13','14–20','21–31','32↑'],
+  }
+};
+function renderCutoff(exam){
+  const mine = {};
+  (exam ? exam.subjects : []).forEach(s => { mine[s.name === '英語' ? '英文' : s.name] = s.grade; });
+  $('cutBody').innerHTML = CUTOFF.levels.map((lv, r) => {
+    const g = r < 3 ? 'ga' : r < 6 ? 'gb' : 'gc';
+    return `<tr class="${g}"><th scope="row">${lv}</th>` +
+      CUTOFF.cols.map(c => `<td class="${mine[c] === lv ? 'me' : ''}">${CUTOFF.data[c][r]}</td>`).join('') + '</tr>';
+  }).join('');
 }
 
 /* ---------- 折線圖（純 SVG） ---------- */
